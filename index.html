@@ -1,0 +1,19 @@
+<!doctype html><html lang="sk"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Denník">
+<link rel="manifest" href="manifest.json"><link rel="apple-touch-icon" href="icon.png"><title>Tréningový denník</title>
+<style>
+:root{color-scheme:light dark;--bg:#eef0f3;--c:#fff;--i:#181c24;--m:#5d6573;--b:#1f56c4}
+@media(prefers-color-scheme:dark){:root{--bg:#111318;--c:#1e222b;--i:#eef0f4;--m:#a0a8b6;--b:#4c80e8}}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--i);font:17px/1.4 -apple-system,sans-serif;padding:env(safe-area-inset-top) 0 calc(9rem + env(safe-area-inset-bottom))}
+main{max-width:34rem;margin:auto;padding:.8rem}
+button,input,select,.file{font:inherit;border-radius:.6rem;border:1px solid #8886;background:var(--c);color:var(--i);padding:.65rem}
+input,select{width:100%;min-width:0}.on,.p{background:var(--b);color:#fff}.p{width:100%;font-weight:700}
+.row{display:flex;gap:.4rem;margin:.5rem 0}.row>*{flex:1}
+.card{background:var(--c);border-radius:.8rem;padding:.8rem;margin:.7rem 0}
+h2{font-size:1.15rem;margin:0}small,summary{color:var(--m)}summary{padding:.4rem 0}
+nav{position:fixed;bottom:0;left:0;right:0;background:var(--bg);padding:.4rem .5rem calc(.4rem + env(safe-area-inset-bottom))}
+svg{width:100%;height:9rem;stroke:var(--b);fill:none;stroke-width:2}.file{display:block;text-align:center;margin:.5rem 0}
+</style></head><body><main id="m"></main>
+<nav><div class="row" id="tm"></div><div class="row" id="tabs"></div></nav>
+<script src="app.js"></script></body></html>
