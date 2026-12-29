@@ -8,7 +8,7 @@ const sk=x=>x?x.split('-').reverse().join('.'):'z Excelu';
 const line=h=>`<div><small>${sk(h[0])}</small> ${esc(h[1])}</div>`;
 function train(){
  const G=D.groups[g];if(!G)return '<div class="card">Začni v záložke Dáta: načítaj súbor moje-data.json.</div>';
- const day=G.days[d];
+ const day=G.days[d]||{ex:[]};
  return `<select id="g">${D.groups.map((x,i)=>`<option value="${i}" ${i==g?'selected':''}>${esc(x.name)}</option>`).join('')}</select>
  <select id="d" style="margin-top:.5rem">${G.days.map((x,i)=>`<option value="${i}" ${i==d?'selected':''}>${esc(x.name)}</option>`).join('')}</select>
  <div class="card">${day.ex.map((e,i)=>`<a href="#e${i}" style="display:block;color:inherit">${i+1}. ${esc(e.n)}</a>`).join('')}</div>`+
@@ -21,6 +21,33 @@ function train(){
   ${Array.from({length:n},(_,s)=>`<div class="row">${['kg','opak.'].map((l,k)=>`<input inputmode="decimal" placeholder="${s+1}. ${l}" data-e="${i}" data-k="${s*2+k}" value="${esc(dr[s*2+k]||'')}">`).join('')}</div>`).join('')}
   <button class="p" data-save="${i}">Uložiť cvik</button></section>`}).join('');
 }
+function edit(){
+ const G=D.groups[g];
+ const add='<button class="p" data-a="plan">+ Nový plán</button>';
+ if(!G)return add;
+ const day=G.days[d],opt=(a,i)=>a.map((x,j)=>`<option value="${j}" ${j==i?'selected':''}>${esc(x.name)}</option>`).join('');
+ const f=(i,k,l,v)=>`<label><small>${l}</small><input data-i="${i}" data-f="${k}" value="${esc(v||'')}"></label>`;
+ return `<select id="g">${opt(D.groups,g)}</select><div class="row"><button data-a="rplan">Premenovať</button><button data-a="xplan">Zmazať plán</button></div>${add}
+ <div class="card"><select id="d">${opt(G.days,d)}</select><div class="row"><button data-a="day">+ Deň</button>${day?'<button data-a="rday">Premenovať</button><button data-a="xday">Zmazať</button>':''}</div></div>`+
+ (day?day.ex.map((e,i)=>`<div class="card">${f(i,'n','Cvik',e.n)}${f(i,'p','Série a opakovania, napr. 3s 8-12',e.p)}${f(i,'note','Poznámka',e.note)}<div class="row"><button data-a="up" data-i="${i}">↑ Vyššie</button><button data-a="xex" data-i="${i}">Zmazať cvik</button></div></div>`).join('')+'<button class="p" data-a="ex">+ Cvik</button>':'');
+}
+function change(a,i){
+ const G=D.groups[g],day=G&&G.days[d],ask=(t,v)=>(prompt(t,v||'')||'').trim();
+ const sure=t=>confirm('Zmazať '+t+' aj s históriou výkonov?');
+ let n;
+ if(a=='plan'&&(n=ask('Názov plánu'))){D.groups.push({name:n,days:[]});g=D.groups.length-1;d=0}
+ if(a=='rplan'&&(n=ask('Názov plánu',G.name)))G.name=n;
+ if(a=='xplan'&&sure(G.name)){D.groups.splice(g,1);g=d=0}
+ if(a=='day'&&(n=ask('Názov dňa'))){G.days.push({name:n,ex:[]});d=G.days.length-1}
+ if(a=='rday'&&(n=ask('Názov dňa',day.name)))day.name=n;
+ if(a=='xday'&&sure(day.name)){G.days.splice(d,1);d=0}
+ if(a=='ex'&&(n=ask('Názov cviku (rovnaký názov prevezme históriu)'))){
+  const old=D.groups.flatMap(x=>x.days).flatMap(x=>x.ex).filter(e=>e.n.toLowerCase()==n.toLowerCase()).sort((x,y)=>y.h.length-x.h.length)[0];
+  day.ex.push({n,p:old?old.p:'3s 8-12',note:old?old.note:'',h:old?old.h.map(h=>[...h]):[]})}
+ if(a=='up'&&i>0)[day.ex[i-1],day.ex[i]]=[day.ex[i],day.ex[i-1]];
+ if(a=='xex'&&sure(day.ex[i].n))day.ex.splice(i,1);
+ save();const y=scrollY;render();scrollTo(0,y);
+}
 function weight(){
  const w=D.weights,v=w.map(x=>x[1]),lo=Math.min(...v),r=Math.max(...v)-lo||1;
  return `<div class="card"><h2>Hmotnosť</h2><div class="row"><input id="kg" inputmode="decimal" placeholder="kg"><button class="p" id="addw">Zapísať</button></div>
@@ -30,8 +57,8 @@ function weight(){
 const data=()=>`<div class="card"><h2>Záloha</h2><p><small>Posledná záloha: ${D.backup?sk(D.backup):'nikdy'}. Ulož ju do Súborov a potvrď nahradenie starého súboru.</small></p>
 <button class="p" id="exp">Zálohovať do Excelu</button><label class="file">Načítať zálohu alebo moje-data.json<input type="file" id="imp" accept=".xlsx,.json"></label></div>`;
 function render(){
- $('#m').innerHTML=[train,weight,data][tab]();
- $('#tabs').innerHTML=['Tréning','Hmotnosť','Dáta'].map((t,i)=>`<button data-tab="${i}" class="${i==tab?'on':''}">${t}</button>`).join('');
+ $('#m').innerHTML=[train,weight,data,edit][tab]();
+ $('#tabs').innerHTML=['Tréning','Hmotnosť','Dáta','Plány'].map((t,i)=>`<button data-tab="${i}" class="${i==tab?'on':''}">${t}</button>`).join('');
 }
 function tick(){
  const s=Math.max(0,Math.ceil((end-Date.now())/1000));
@@ -39,16 +66,30 @@ function tick(){
 }
 setInterval(()=>{if(end)tick()},500);
 function xlsx(){
- const sheet=rows=>`<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetData>${rows.map(r=>`<row>${r.map(c=>`<c t="inlineStr"><is><t>${esc(c)}</t></is></c>`).join('')}</row>`).join('')}</sheetData></worksheet>`;
- const T=[['Plán','Deň','Cvik','Dátum','Série (kg-opakovania)']];
- D.groups.forEach(G=>G.days.forEach(y=>y.ex.forEach(e=>e.h.forEach(h=>T.push([G.name,y.name,e.n,sk(h[0]),h[1]])))));
+ const sheet=rows=>`<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><cols><col min="1" max="1" width="42" customWidth="1"/><col min="2" max="60" width="26" customWidth="1"/></cols><sheetData>${rows.map(r=>`<row>${r.map(c=>`<c t="inlineStr"><is><t>${esc(c)}</t></is></c>`).join('')}</row>`).join('')}</sheetData></worksheet>`;
+ const used=['hmotnost'];
+ const sheets=D.groups.map(G=>{
+  let name=G.name.replace(/[\[\]:*?\/\\']/g,'-').slice(0,28)||'Plan',n=name,i=2;
+  while(used.includes(n.toLowerCase()))n=name+' '+i++;used.push(n.toLowerCase());
+  const rows=[];
+  G.days.forEach(y=>{
+   const old=Math.max(0,...y.ex.map(e=>e.h.filter(h=>!h[0]).length));
+   const dates=[...new Set(y.ex.flatMap(e=>e.h.map(h=>h[0]).filter(Boolean)))].sort();
+   rows.push([y.name,'Plán',...Array(old).fill(''),...dates.map(x=>{const w=D.weights.find(w=>w[0]==x);return sk(x)+(w?' '+w[1]+' kg':'')}),'Poznámky']);
+   y.ex.forEach(e=>{const o=e.h.filter(h=>!h[0]).map(h=>h[1]);
+    rows.push([e.n,e.p,...o,...Array(old-o.length).fill(''),...dates.map(x=>e.h.filter(h=>h[0]==x).map(h=>h[1]).join('; ')),e.note||''])});
+   rows.push([]);
+  });
+  return [n,rows];
+ });
+ sheets.push(['Hmotnost',[['Dátum','kg'],...D.weights.map(w=>[sk(w[0]),w[1]])]]);
  const o='application/vnd.openxmlformats-officedocument.',R='http://schemas.openxmlformats.org/',
  rel=a=>`<Relationships xmlns="${R}package/2006/relationships">${a.map((t,i)=>`<Relationship Id="r${i+1}" Type="${R}officeDocument/2006/relationships/${t[0]}" Target="${t[1]}"/>`).join('')}</Relationships>`;
- return zip({'[Content_Types].xml':`<Types xmlns="${R}package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="json" ContentType="application/json"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="${o}spreadsheetml.sheet.main+xml"/>${[1,2].map(i=>`<Override PartName="/xl/s${i}.xml" ContentType="${o}spreadsheetml.worksheet+xml"/>`).join('')}</Types>`,
+ return zip({'[Content_Types].xml':`<Types xmlns="${R}package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="json" ContentType="application/json"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="${o}spreadsheetml.sheet.main+xml"/>${sheets.map((x,i)=>i+1).map(i=>`<Override PartName="/xl/s${i}.xml" ContentType="${o}spreadsheetml.worksheet+xml"/>`).join('')}</Types>`,
  '_rels/.rels':rel([['officeDocument','xl/workbook.xml']]),
- 'xl/workbook.xml':`<workbook xmlns="${R}spreadsheetml/2006/main" xmlns:r="${R}officeDocument/2006/relationships"><sheets><sheet name="Treningy" sheetId="1" r:id="r1"/><sheet name="Hmotnost" sheetId="2" r:id="r2"/></sheets></workbook>`,
- 'xl/_rels/workbook.xml.rels':rel([['worksheet','s1.xml'],['worksheet','s2.xml']]),
- 'xl/s1.xml':sheet(T),'xl/s2.xml':sheet([['Dátum','kg'],...D.weights.map(w=>[sk(w[0]),w[1]])]),
+ 'xl/workbook.xml':`<workbook xmlns="${R}spreadsheetml/2006/main" xmlns:r="${R}officeDocument/2006/relationships"><sheets>${sheets.map((x,i)=>`<sheet name="${esc(x[0])}" sheetId="${i+1}" r:id="r${i+1}"/>`).join('')}</sheets></workbook>`,
+ 'xl/_rels/workbook.xml.rels':rel(sheets.map((x,i)=>['worksheet',`s${i+1}.xml`])),
+ ...Object.fromEntries(sheets.map((x,i)=>[`xl/s${i+1}.xml`,sheet(x[1])])),
  'data.json':'@@A'+JSON.stringify(D).replace(/@/g,'\\u0040')+'@@Z'});
 }
 function zip(files){
@@ -66,6 +107,7 @@ function zip(files){
 }
 document.onclick=async e=>{
  const b=e.target.closest('button');if(!b)return;const s=b.dataset;
+ if(s.a)change(s.a,+s.i);
  if(s.tab){tab=+s.tab;render()}
  if(s.t){end=+s.t?Date.now()+s.t*1000:0;tick()}
  if(s.save){const x=D.groups[g].days[d].ex[s.save],v=x.draft||[],sets=[];
@@ -80,7 +122,7 @@ document.onclick=async e=>{
    D.backup=today();save();render()}catch(err){}
  }
 };
-document.oninput=e=>{const s=e.target.dataset;if(s.e){const x=D.groups[g].days[d].ex[s.e];(x.draft=x.draft||[])[s.k]=e.target.value;save()}};
+document.oninput=e=>{const s=e.target.dataset;if(s.f){D.groups[g].days[d].ex[s.i][s.f]=e.target.value;save()}if(s.e){const x=D.groups[g].days[d].ex[s.e];(x.draft=x.draft||[])[s.k]=e.target.value;save()}};
 document.onchange=async e=>{
  const t=e.target;
  if(t.id=='g'){g=+t.value;d=0;render()}
